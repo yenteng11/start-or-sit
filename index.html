@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Start/sit from the props</title>
+<meta name="claude:search" content="A fantasy football start/sit tool that turns sportsbook player prop lines into projected fantasy points. Type player names and it shows each player's lines for the week, a projection, a boom and bust score, and who to start or bench. Lines are read-only; a rankings tab orders every QB, RB, WR, TE and flex for the week, and league scoring can be set. Navy background with white text, where matchups are colored from green (good) through orange (neutral) to red (bad).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* t5 great, t4 good, t3 neutral, t2 not so good, t1 bad */
+:root{--bg:#0b1a38;--panel:#122650;--deep:#081430;--line:rgba(255,255,255,.16);--ink:#fff;--mute:rgba(255,255,255,.82);--dim:rgba(255,255,255,.66);--blue:#6ea8ff;--pale:#b9d3ff;--t5:#1fc45a;--t4:#a3f0b5;--t3:#ffbe55;--t2:#f57c14;--t1:#ff3d47}
+.t5{color:var(--t5)}.t4{color:var(--t4)}.t3{color:var(--t3)}.t2{color:var(--t2)}.t1{color:var(--t1)}
+i[class^=t]{font-style:normal;font-weight:600}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;color-scheme:dark;overflow-x:clip}
+h1,h2,p,ol,dl,dd{margin:0}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;line-height:1.05}
+select,input,button{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;padding:8px 14px;font-weight:600;cursor:pointer}
+button:hover{background:rgba(255,255,255,.1)}
+select{min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+select option{background:#122650}
+:is(button,input,select,summary):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+/* header */
+header{background:var(--deep);padding-top:env(safe-area-inset-top,0px)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+h1{font-size:28px;font-weight:800;white-space:nowrap}
+nav{display:flex;align-self:stretch}
+nav button{border:0;border-radius:0;border-bottom:3px solid transparent;border-top:3px solid transparent;color:var(--dim);padding:4px 14px}
+nav button[aria-current=page]{color:var(--ink);border-bottom-color:var(--blue)}
+main{padding-top:20px;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+/* search */
+.find{position:relative}
+.find input{width:100%;min-height:58px;font-size:18px;background:#fff;color:#0b1a38;border:0;border-radius:12px;padding:8px 14px 8px 46px;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%230b1a38' stroke-width='2.2'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='M13 13l5 5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:15px 50%;color-scheme:light}
+.find input::placeholder{color:#5a6784}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:6;background:var(--panel);border:1px solid rgba(255,255,255,.28);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.5);max-height:min(56vh,400px);overflow:auto}
+.sug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 14px;min-height:54px;font-weight:400}
+.sug button:hover,.sug button[aria-selected=true]{background:rgba(255,255,255,.12)}
+.sug span{display:block;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sug b{color:var(--ink);font-size:17px}
+.sug p{padding:14px;color:var(--mute)}
+.fresh{font-size:14px;color:var(--dim);margin-top:8px}
+/* call */
+.call{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px 28px;margin-top:26px}
+.call>div:first-child{flex:1 1 380px}
+#verdict{font-size:clamp(32px,6vw,48px);font-weight:800}
+#verdict em{font-style:normal;color:var(--t5)}
+#why{color:var(--mute);margin-top:8px}
+.conf{display:inline-block;font-weight:700;font-size:14px;padding:2px 10px;border-radius:999px;margin-right:8px;color:#04140a}
+.conf.hi{background:var(--t5)}.conf.mid{background:var(--t4)}.conf.lo{background:var(--t3);color:#1c1000}
+.spots{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--mute)}
+/* player cards */
+#rows{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:12px}
+.row{background:var(--panel);border-radius:14px;padding:14px 14px 14px 16px;display:grid;gap:14px}
+.row.start{box-shadow:inset 0 0 0 2px var(--t5)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:12px;align-items:start}
+.nm b{display:block;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+.nm p{color:var(--mute);font-size:14px;margin-top:3px}
+.tag{display:inline-block;font-weight:700;font-size:13px;padding:1px 8px;border-radius:6px;background:rgba(255,255,255,.14);margin-bottom:6px}
+.start .tag{background:var(--t5);color:#04140a}
+.pts{text-align:right}
+.pts b{display:block;font-size:38px;font-weight:800;line-height:.95}
+.pts span{font-size:13px;color:var(--dim)}
+.del{padding:0;border:0;font-size:24px;line-height:1;color:var(--dim);margin:-8px -8px 0 0}
+.field{position:relative;height:14px;margin-top:12px;border-radius:7px;background:var(--deep)}
+.field i{position:absolute;top:0;height:14px}
+.bd{background:rgba(255,255,255,.36);border-radius:7px}
+.start .bd{background:var(--t5)}
+.mk{width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 0 2px var(--deep)}
+.sub{margin-top:8px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 16px}
+.sub b:not([class]){color:var(--ink)}
+.lines{display:flex;flex-wrap:wrap;gap:1px;background:var(--line);border-radius:10px;overflow:hidden;align-self:center}
+.lines div{flex:1 1 92px;background:var(--deep);padding:9px 6px;text-align:center}
+.lines dt{font-size:13px;color:var(--mute)}
+.lines .num{font-size:26px;font-weight:700;margin-top:2px}
+.lines small{display:block;font-size:13px;color:var(--dim);white-space:nowrap}
+.foot{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-top:14px}
+.key{font-size:14px;color:var(--dim);flex:1 1 300px}
+.acts{display:flex;gap:8px;align-items:center}
+.tools{gap:14px;flex-wrap:wrap}
+/* rankings */
+.pos{display:flex;gap:8px;overflow-x:auto;margin:14px 0 6px}
+.pos button{flex:1 0 auto;max-width:110px;background:var(--panel)}
+.pos button[aria-pressed=true]{background:#fff;color:#0b1a38}
+#rlist{list-style:none;padding:0;margin-top:10px}
+#rlist li{display:grid;grid-template-columns:34px minmax(0,1fr) auto 44px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#rlist .n{font-size:24px;font-weight:700;color:var(--mute);text-align:center}
+#rlist .nm b{font-size:18px}
+#rlist .pts b{font-size:28px}
+#rlist .mxc{display:none}
+#rlist li.gap{display:block;color:var(--mute);padding-top:26px;font-size:15px}
+.plus{padding:0;font-size:22px;line-height:1}
+.plus:disabled{color:var(--t5);border-color:transparent;cursor:default;background:none}
+@media(min-width:820px){#rlist li{grid-template-columns:48px minmax(0,1fr) 130px 130px 44px;gap:18px}#rlist .mxc{display:block;text-align:right;font-size:15px;color:var(--mute)}#rlist .mxc b{font-size:17px}}
+@media(max-width:480px){h1{font-size:23px}nav button{padding:4px 9px;font-size:15px}.bar{gap:6px}}
+/* scoring */
+h2{font-size:32px;font-weight:800;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--deep);border-radius:12px;padding:4px;margin-bottom:18px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{min-height:44px;padding:6px 18px;border-radius:9px;font-weight:700;cursor:pointer;display:flex;align-items:center;color:var(--mute)}
+.seg input:checked+label{background:#fff;color:#0b1a38}
+.seg input:focus-visible+label{outline:2px solid var(--blue);outline-offset:2px}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:14px}
+.sg label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--mute);font-weight:600}
+.sg select,.sg input{width:100%;font-size:16px;color:var(--ink)}
+.sg input{min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.how{margin-top:24px;background:var(--panel);border-radius:14px}
+.how summary{cursor:pointer;padding:14px 16px;font-weight:700;min-height:44px}
+.how ol{padding:0 16px 16px 36px;display:grid;gap:8px;color:var(--mute);max-width:75ch}
+.how li b{color:var(--ink)}
+.how p{padding:0 16px 16px;color:var(--mute);font-size:15px;max-width:80ch}
+#toast{width:max-content;position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#fff;color:#0b1a38;border-radius:12px;padding:6px 6px 6px 16px;display:flex;gap:12px;align-items:center;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:calc(100% - 32px);z-index:9}
+#toast button{background:#0b1a38;color:#fff;border:0}
+/* browser width: player on the left of the card, lines on the right */
+@media(min-width:820px){
+ main{padding-top:32px}
+ .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding:18px 18px 18px 20px;align-items:center}
+ .row.none{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap bar">
+  <h1><span class="t5">Start</span> or <span class="t1">Sit</span></h1>
+  <nav aria-label="Sections">
+   <button type="button" data-v="call">Start/sit</button>
+   <button type="button" data-v="rank">Rankings</button>
+   <button type="button" data-v="set">Scoring</button>
+  </nav>
+ </div>
+</header>
+
+<main class="wrap">
+ <section id="v-call">
+  <div class="find"><input id="q" type="search" placeholder="Type a player's name" aria-label="Add a player by name" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qres"><div class="sug" id="qres" role="listbox" hidden></div></div>
+  <p class="fresh" id="fresh"></p>
+
+  <div class="call">
+   <div aria-live="polite">
+    <h2 id="verdict" style="margin:0"></h2>
+    <p id="why"><span id="conf" class="conf" hidden></span><span id="whyt"></span></p>
+   </div>
+   <div class="acts tools"><label class="spots" for="slots">Starting spots<select id="slots"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label><button id="clear" type="button">Clear players</button></div>
+  </div>
+
+  <ol id="rows"></ol>
+  <div class="foot" id="foot">
+   <p class="key">Bar runs from bust to boom, white tick is the projection. A 32nd-ranked defense gives up the most points.<br>Matchup: <i class="t5">great</i> · <i class="t4">good</i> · <i class="t3">neutral</i> · <i class="t2">not so good</i> · <i class="t1">bad</i>. The + or − is how much it helps or hurts, already built into the lines.</p>
+  </div>
+ </section>
+
+ <section id="v-rank" hidden>
+  <h2 id="rtitle" style="margin:0"></h2>
+  <p class="fresh" id="rnote"></p>
+  <div class="pos" id="pos" role="toolbar" aria-label="Position"></div>
+  <ol id="rlist"></ol>
+ </section>
+
+ <section id="v-set" hidden>
+  <h2>League scoring</h2>
+  <div class="seg" role="radiogroup" aria-label="Points per reception">
+   <input type="radio" name="ppr" id="ppr1" value="1"><label for="ppr1">PPR</label>
+   <input type="radio" name="ppr" id="ppr05" value="0.5"><label for="ppr05">Half</label>
+   <input type="radio" name="ppr" id="ppr0" value="0"><label for="ppr0">Non-PPR</label>
+  </div>
+  <div class="sg">
+   <label for="ptd">Passing TD<select id="ptd"><option value="4">4 points</option><option value="5">5 points</option><option value="6">6 points</option></select></label>
+   <label for="pyd">Passing yards<select id="pyd"><option value="25">1 pt per 25</option><option value="20">1 pt per 20</option><option value="30">1 pt per 30</option></select></label>
+   <label for="int">Interception<select id="int"><option value="-2">−2 points</option><option value="-1">−1 point</option><option value="0">0 points</option></select></label>
+   <label for="te">TE premium<select id="te"><option value="0">None</option><option value="0.5">+0.5 per catch</option><option value="1">+1 per catch</option></select></label>
+   <label for="b100">100+ rush/rec yd bonus<input id="b100" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"></label>
+   <label for="b300">300+ pass yd bonus<input id="b300" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"></label>
+   <label for="risk">Rank players by<select id="risk"><option value="mean">Projection</option><option value="floor">Bust (safe)</option><option value="ceil">Boom (upside)</option></select></label>
+   <label for="mw">Extra matchup boost<select id="mw"><option value="0">Off (recommended)</option><option value="0.5">Light</option><option value="1">Full</option></select></label>
+   <label for="skew">Yards model<select id="skew"><option value="1">Skewed (recommended)</option><option value="0">Line is the average</option></select></label>
+   <label for="vig">Book margin, one price only (%)<input id="vig" type="number" inputmode="decimal" min="0" max="20" step="0.1"></label>
+  </div>
+  <details class="how">
+   <summary>How the odds become points</summary>
+   <ol>
+    <li><b>Take the vig out.</b> Each price becomes a chance (−115 is 53.5%, +120 is 45.5%). Over and under add up to more than 100% because of the book's cut, so they're scaled back to 100%. With one price, the margin setting is removed instead.</li>
+    <li><b>Yards.</b> A line sits near the middle of a player's possible games. Yards are right-skewed (one 150-yard day outweighs a quiet one), so the average lands a bit above the middle: about 8% for a receiver, less for passing.</li>
+    <li><b>Catches, passing TDs and interceptions</b> use a count model (Poisson) matched to the fair over chance.</li>
+    <li><b>Touchdowns</b> come from the anytime TD price: a fair 40% chance of scoring works out to 0.51 expected TDs. For a quarterback this is rushing TDs; passing TDs have their own line.</li>
+    <li><b>Matchup.</b> The sportsbook lines already include the opponent, so nothing is added by default. The matchup number and opponent colors are for information. If you turn on the extra boost, a defense that gives up more points to the position than average raises the projection (half the gap, since some of it is luck). The team's implied points (total ÷ 2 minus half the spread) raise or lower yards and TDs against a 22-point average. Underdogs throw more and favourites run more. Light uses the square root of each factor. Either one counts part of the matchup twice, which pushes players on heavy favourites too high.</li>
+    <li><b>8,000 simulated games</b> per player, with stats moving together, give the projection (average), bust (20th percentile), boom (80th percentile) and how often each player is your best play.</li>
+   </ol>
+   <p id="dataline"></p>
+   <p>Not covered: fumbles, two-point conversions, return TDs beyond what the TD price includes, kickers and defenses. Lines are a saved copy, not a live feed, so check for late injury news before kickoff. Your players are saved in this browser.</p>
+  </details>
+ </section>
+</main>
+
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="undo" type="button">Undo</button></div>
+
+<script src="data.js"></script>
+<script src="players.js"></script>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
